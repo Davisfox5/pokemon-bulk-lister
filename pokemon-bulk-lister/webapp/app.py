@@ -415,6 +415,76 @@ def api_set_listing():
     return jsonify({"changed": changed, "on_ebay": live})
 
 
+@app.route("/api/cards/resolve", methods=["POST"])
+def api_resolve_cards():
+    """Save many cards as right at once, with the same correction on each when
+    one is given. Body: {"ids": [..], "set_name"?, "set_code"?, "printing"?,
+    "condition_guess"?}. A key left out (or blank) keeps each card's own.
+    Every card is marked checked, so its flag clears and stays clear
+    (db.update_card); a card the correction changed is priced again by the
+    page. A set given by name alone takes its catalog code when the name is a
+    real set's."""
+    from lib import card_catalog
+    from lib.printing import normalize
+
+    body = request.get_json(silent=True) or {}
+    ids = body.get("ids")
+    if not isinstance(ids, list) or not ids:
+        return jsonify({"error": "ids (list) required"}), 400
+    fields: dict[str, Any] = {}
+    for key in ("set_name", "set_code", "condition_guess"):
+        value = str(body.get(key) or "").strip()
+        if value:
+            fields[key] = value[:120]
+    if "set_code" in fields:
+        fields["set_code"] = fields["set_code"].lower()
+    if "condition_guess" in fields and fields["condition_guess"].upper() not in ("NM", "LP", "MP", "HP", "DMG"):
+        return jsonify({"error": "condition must be NM, LP, MP, HP or DMG"}), 400
+    if "condition_guess" in fields:
+        fields["condition_guess"] = fields["condition_guess"].upper()
+    if str(body.get("printing") or "").strip():
+        finish = normalize(body["printing"])
+        if finish == "unknown":
+            return jsonify({"error": "finish must be non-holo, holo or reverse holo"}), 400
+        fields.update(printing=finish, is_holo=finish == "holofoil")
+    if "set_name" in fields or "set_code" in fields:
+        # The two go together: the name a person reads, the code prices use.
+        try:
+            real = card_catalog.sets()
+        except Exception:
+            real = []
+        named = [s for s in real if card_catalog._norm(s.get("name")) == card_catalog._norm(fields.get("set_name"))]
+        coded = [s for s in real if s["id"].lower() == fields.get("set_code")]
+        if "set_code" not in fields:
+            if len(named) != 1:
+                return jsonify({"error": f"No single set is named {fields['set_name']!r}. "
+                                         "Check the spelling, or give the catalog set code."}), 400
+            fields["set_code"] = named[0]["id"].lower()
+            fields["set_name"] = named[0].get("name") or fields["set_name"]
+        elif "set_name" not in fields and coded:
+            fields["set_name"] = coded[0].get("name") or ""
+    changed, live, crops = 0, [], []
+    with db.connect(DB_PATH) as conn:
+        for raw in ids:
+            try:
+                card_id = int(raw)
+            except (TypeError, ValueError):
+                continue
+            current = db.get_card(conn, card_id)
+            if not current:
+                continue
+            patch = {**fields, "checked": 1}
+            if (current.get("name") or "").strip():
+                patch["id_confidence"] = ID_VERIFIED
+            card = db.update_card(conn, card_id, patch)
+            changed += 1
+            crops.append(card["crop_path"])
+            if card.get("ebay_listing_id") and card.get("ebay_listing_status") == "listed":
+                live.append(card["id"])
+    _checked_in_library(crops)
+    return jsonify({"changed": changed, "on_ebay": live})
+
+
 @app.route("/api/publish/ebay/revise", methods=["POST"])
 def api_revise_ebay():
     """Bring live eBay listings up to date with their cards as they are now

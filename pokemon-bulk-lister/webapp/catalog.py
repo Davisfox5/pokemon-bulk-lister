@@ -379,6 +379,33 @@ def list_inventory():
     return jsonify({"items": payload})
 
 
+@catalog_bp.route("/api/inventory/resolve", methods=["POST"])
+@login_required
+def resolve_inventory():
+    """Save many Library cards as right at once: each keeps its price (the
+    owner's own, else market) and is not flagged again. Body: {"item_ids": [..]}."""
+    ids = (request.get_json(silent=True) or {}).get("item_ids")
+    if not isinstance(ids, list) or not ids:
+        return jsonify({"error": "item_ids (list) required"}), 400
+    try:
+        wanted = [int(i) for i in ids]
+    except (TypeError, ValueError):
+        return jsonify({"error": "item_ids must be numbers"}), 400
+    s = get_session()
+    try:
+        items = s.query(InventoryItem).filter(InventoryItem.user_id == current_user_id(),
+                                              InventoryItem.id.in_(wanted)).all()
+        for item in items:
+            set_checked(s, item.id)
+        s.commit()
+        crops = [i.source_crop_path for i in items]
+    finally:
+        s.close()
+    for crop in crops:
+        _checked_on_scan(crop)
+    return jsonify({"resolved": len(items)})
+
+
 @catalog_bp.route("/api/inventory/<int:item_id>", methods=["PATCH"])
 @login_required
 def patch_inventory(item_id: int):

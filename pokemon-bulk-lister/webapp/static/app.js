@@ -1097,6 +1097,56 @@ function setupListing() {
   });
 }
 
+// ---------------------------------------------------------------- resolve many
+// The selected cards are accepted as shown, or take one correction (a set,
+// a finish, a condition), and every flag among them clears.
+function closeResolve() { $("#resolve-modal").classList.add("hidden"); }
+
+function openResolve() {
+  const picked = state.cards.filter(c => state.selected.has(c.id));
+  if (!picked.length) return;
+  const flagged = picked.filter(c => c.needs_review).length;
+  $("#resolve-form").reset();
+  $("#resolve-title").textContent = `Resolve ${plural(picked.length, "card")}`;
+  $("#resolve-what").textContent = `${flagged} of the ${plural(picked.length, "selected card")} `
+    + `${flagged === 1 ? "is" : "are"} flagged. Leave every field empty to accept the cards as shown, `
+    + "or fill in what is the same on all of them.";
+  $("#resolve-status").textContent = "";
+  $("#resolve-modal").classList.remove("hidden");
+  $("#resolve-form").set_name.focus();
+}
+
+function setupResolve() {
+  const form = $("#resolve-form");
+  $("#resolve-btn").addEventListener("click", openResolve);
+  $("#resolve-x").addEventListener("click", closeResolve);
+  $("#resolve-cancel").addEventListener("click", closeResolve);
+  $("#resolve-modal").addEventListener("click", ev => { if (ev.target.id === "resolve-modal") closeResolve(); });
+  form.addEventListener("submit", async ev => {
+    ev.preventDefault();
+    const ids = Array.from(state.selected);
+    const body = { ids };
+    for (const key of ["set_name", "set_code", "printing", "condition_guess"]) {
+      const value = form[key].value.trim();
+      if (value) body[key] = value;
+    }
+    const save = form.querySelector('button[type="submit"]');
+    save.disabled = true;
+    try {
+      const res = await api("/api/cards/resolve", { method: "POST", body: JSON.stringify(body) });
+      closeResolve();
+      $("#upload-status").textContent = `Resolved ${plural(res.changed, "card")}.`;
+      ids.forEach(id => { state.priceTried.delete(id); state.libraryTried.delete(id); });
+      await loadCards();                     // cards the correction changed are priced again by themselves
+      await offerEbayUpdate(ids);
+    } catch (err) {
+      $("#resolve-status").textContent = err.message;
+    } finally {
+      save.disabled = false;
+    }
+  });
+}
+
 function setupChoose() {
   $("#choose-x").addEventListener("click", closeChoose);
   $("#choose-cancel").addEventListener("click", closeChoose);
@@ -1997,6 +2047,7 @@ function setupKeyboard() {
       if (modal?.id === "confirm-modal") $("#confirm-cancel").click();
       else if (modal?.id === "choose-modal") closeChoose();
       else if (modal?.id === "listing-modal") closeListing();
+      else if (modal?.id === "resolve-modal") closeResolve();
       else if (modal?.id === "conn-modal") closeConnections();
       else if (modal?.id === "bundle-modal") closeBundle();
       else closeEdit();
@@ -2009,6 +2060,7 @@ setupTable();
 setupModal();
 setupChoose();
 setupListing();
+setupResolve();
 setupBundleModal();
 setupToolbar();
 setupKeyboard();

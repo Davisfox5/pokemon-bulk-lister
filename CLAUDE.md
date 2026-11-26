@@ -144,6 +144,11 @@ This is a working tool for one operator, not a product surface.
   a flagged row has Resolve (`resolveItem`), which saves a price or keeps the market
   one and records `inventory_checks` (`InventoryCheck`); the two pages carry the check
   to each other (`catalog.sync_checked`, `_checked_on_scan`). Cancel changes nothing.
+- Many at once: the selection bar on each page has Resolve. Scan's dialog
+  (`POST /api/cards/resolve`) accepts the ticked cards as shown, or puts one set,
+  finish or condition on all of them (a set given by name takes its catalog code);
+  the Library's (`POST /api/inventory/resolve`) accepts the ticked cards at their
+  current prices.
 - Outlier and low-confidence rows are visually distinct at a glance, using the
   flag tokens above, and are sortable to the top.
 - Anything that spends money or publishes a listing confirms first and says what

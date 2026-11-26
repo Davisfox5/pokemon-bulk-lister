@@ -630,3 +630,21 @@ def test_far_apart_and_single_source_prices_are_a_note_not_a_flag(app):
     assert (rows[one["id"]]["flagged"], rows[one["id"]]["caution"]) == (False, "Single pricing source")
     assert (rows[wide["id"]]["flagged"], rows[wide["id"]]["caution"]) == (False, "Prices vary")
     assert rows[wide["id"]]["notes"] == "Prices vary: TCGplayer $1.06, Cardmarket $7.06. Using $4.06."
+
+
+def test_flagged_library_cards_are_resolved_together(app):
+    c = _user(app, "a@example.com")
+    other = _user(app, "b@example.com")
+    mine = [_add(c, name=f"Shaky {i}", card_number=str(i)) for i in (1, 2)]
+    theirs = _add(other, name="Shaky 1", card_number="1")
+    for i in (1, 2):
+        _set_price(f"Shaky {i}", 5, notes="⚠ Card number not confirmed. Check the printing.")
+
+    def flags(client):
+        return {i["id"]: i["provenance"]["flagged"] for i in client.get("/api/inventory").get_json()["items"]}
+
+    assert all(flags(c).values())
+    res = c.post("/api/inventory/resolve", json={"item_ids": [m["id"] for m in mine] + [theirs["id"]]}).get_json()
+    assert res == {"resolved": 2}                       # another account's card is not touched
+    assert not any(flags(c).values()) and flags(other)[theirs["id"]]
+    assert c.post("/api/inventory/resolve", json={"item_ids": []}).status_code == 400

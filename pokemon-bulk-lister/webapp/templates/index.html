@@ -69,6 +69,7 @@
 
     <div id="scan-selection" class="scan-selection hidden" role="toolbar" aria-label="Selected cards">
       <strong id="selected-count"></strong>
+      <button id="resolve-btn" type="button" class="primary" title="Accept the selected cards as shown, or make one correction on all of them, and clear each flag">Resolve</button>
       <button id="listing-btn" type="button" title="Set one price and notes for every selected card">Set price</button>
       <button id="bundle-btn" disabled>Export lot</button>
       <button id="delete-btn" disabled>Delete</button>
@@ -249,6 +250,35 @@
           <div class="actions">
             <button id="listing-cancel" type="button">Cancel</button>
             <button type="submit" class="primary">Apply</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Resolve many cards: accept as shown, or one correction on all of them -->
+  <div id="resolve-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="resolve-title">
+    <div class="modal-card confirm-card">
+      <header>
+        <h2 id="resolve-title">Resolve</h2>
+        <button id="resolve-x" aria-label="Close">×</button>
+      </header>
+      <div class="modal-body confirm-body">
+        <form id="resolve-form">
+          <p id="resolve-what" class="muted small"></p>
+          <label>Set <input name="set_name" placeholder="Leave empty to keep each card's set" /></label>
+          <label>Catalog set code <input name="set_code" placeholder="Optional, e.g. sv7" /></label>
+          <label>Finish
+            <select name="printing"><option value="">Keep each card's finish</option><option value="normal">Non-holo</option><option value="holofoil">Holo</option><option value="reverseHolofoil">Reverse holo</option></select>
+          </label>
+          <label>Condition
+            <select name="condition_guess"><option value="">Keep each card's condition</option><option value="NM">Near mint (NM)</option><option value="LP">Lightly played (LP)</option><option value="MP">Moderately played (MP)</option><option value="HP">Heavily played (HP)</option><option value="DMG">Damaged (DMG)</option></select>
+          </label>
+          <p class="muted small">Save clears the flag on every selected card. Cancel changes nothing.</p>
+          <p id="resolve-status" class="flag-text" role="status"></p>
+          <div class="actions">
+            <button id="resolve-cancel" type="button">Cancel</button>
+            <button type="submit" class="primary">Save</button>
           </div>
         </form>
       </div>

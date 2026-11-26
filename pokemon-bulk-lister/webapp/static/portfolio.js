@@ -548,6 +548,26 @@ $("#btn-bulk-clear").addEventListener("click", () => {
   renderLibrary();
 });
 
+// Accept the ticked cards as they are: each keeps its price and its flag clears.
+$("#btn-bulk-resolve").addEventListener("click", async () => {
+  const ids = [...lib.selected];
+  const flagged = lib.items.filter((it) => lib.selected.has(it.id) && it.provenance.flagged).length;
+  if (!flagged) { toast("None of the selected cards is flagged."); return; }
+  const { ok } = await askConfirm({
+    title: `Resolve ${flagged} flagged card${flagged === 1 ? "" : "s"}?`,
+    html: `<p>${flagged} of the ${ids.length} selected card${ids.length === 1 ? "" : "s"}
+             ${flagged === 1 ? "is" : "are"} flagged. Each keeps its current price (the set price, or market
+             where none is set) and the flag clears.</p>
+           <p class="muted small">Cancel leaves the cards flagged.</p>`,
+    confirm: "Resolve",
+  });
+  if (!ok) return;
+  const res = await postJson("/api/inventory/resolve", { item_ids: ids });
+  toast(`Resolved ${res.resolved} card${res.resolved === 1 ? "" : "s"}.`);
+  lib.selected.clear();
+  refreshAll();
+});
+
 $("#btn-bulk-remove").addEventListener("click", async () => {
   const ids = [...lib.selected];
   const { ok } = await askConfirm({

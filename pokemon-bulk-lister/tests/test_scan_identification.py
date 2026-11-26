@@ -450,3 +450,38 @@ def test_saving_a_flagged_card_resolves_it_and_it_stays_resolved(bench, monkeypa
     # A price of the person's own settles it too.
     priced = c.patch(f"/api/cards/{cid}", json={"list_price": "4.50"}).get_json()
     assert not priced["needs_review"]
+
+
+def test_many_cards_are_resolved_at_once_with_or_without_one_correction(bench, monkeypatch):
+    cc = _two_sets(monkeypatch)
+    cards, _ = add_cards(bench, 3)
+    ids = [c["id"] for c in cards]
+    with db.connect(bench.DB_PATH) as conn:
+        for i, cid in enumerate(ids):
+            db.update_card(conn, cid, dict(name=f"Mon {i}", set_code="", set_name="", card_number=str(i + 1),
+                                           printing="unknown", id_confidence=0.3, needs_review=1))
+        db.update_card(conn, ids[2], dict(set_code="old128", set_name="Old Set", printing="normal",
+                                          final_price=2.0, tcgplayer_market=2.0))
+    c = bench.app.test_client()
+    assert c.get("/api/cards").get_json()["stats"]["flagged"] == 3
+
+    # Accept one as it is: nothing about the card changes, the flag clears.
+    assert c.post("/api/cards/resolve", json={"ids": [ids[2]]}).get_json() == {"changed": 1, "on_ebay": []}
+    with db.connect(bench.DB_PATH) as conn:
+        kept = db.get_card(conn, ids[2])
+    assert (kept["needs_review"], kept["final_price"], kept["set_code"], kept["id_confidence"]) == (0, 2.0, "old128", 0.97)
+
+    # The same set and finish on the other two, by the set's name.
+    res = c.post("/api/cards/resolve", json={"ids": ids[:2], "set_name": "new set", "printing": "holo"})
+    assert res.get_json()["changed"] == 2
+    with db.connect(bench.DB_PATH) as conn:
+        fixed = [db.get_card(conn, cid) for cid in ids[:2]]
+    assert [(f["set_code"], f["set_name"], f["printing"], f["needs_review"], f["checked"]) for f in fixed] == [
+        ("new128", "New Set", "holofoil", 0, 1)] * 2
+    assert all(f["final_price"] is None and not f["pricing_notes"] for f in fixed)     # priced again by the page
+    assert c.get("/api/cards").get_json()["stats"]["flagged"] in (0, None)
+
+    # A set name that is not a real set changes nothing.
+    bad = c.post("/api/cards/resolve", json={"ids": ids, "set_name": "Nosuch Set"})
+    assert bad.status_code == 400 and "Nosuch Set" in bad.get_json()["error"]
+    assert c.post("/api/cards/resolve", json={"ids": []}).status_code == 400

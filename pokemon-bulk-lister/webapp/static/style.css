@@ -427,6 +427,9 @@ body.scan-page { padding: 0 0 48px; }
 .listing-preview { background: var(--surface-2, #f3f4f6); border-radius: 8px; padding: 8px 10px; font-size: 12px; white-space: pre-line; }
 .listing-preview strong { display: block; font-size: 13px; margin-bottom: 4px; }
 #listing-form { display: grid; gap: 10px; width: 100%; }
+#resolve-form { display: grid; gap: 10px; width: 100%; }
+#resolve-form label { display: grid; gap: 4px; }
+#resolve-form input, #resolve-form select { width: 100%; }
 .your-price { color: var(--accent); font-weight: 600; }
 
 /* How many eBay listings matched, with the search: a full row under the prices. */
