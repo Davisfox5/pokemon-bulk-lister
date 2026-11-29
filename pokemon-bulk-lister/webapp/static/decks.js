@@ -34,12 +34,17 @@ async function loadLists() {
 function renderLists() {
   const data = dk.lists;
   const byClosest = (a, b) => b.completion_pct - a.completion_pct || (b.share_pct ?? 0) - (a.share_pct ?? 0);
-  const popular = [...data.popular];
+  // With well over a hundred lists, the search narrows both groups by name.
+  const words = $("#deck-search").value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const wanted = (d) => words.every((w) => d.name.toLowerCase().includes(w));
+  const popular = data.popular.filter(wanted);
   if ($("#deck-sort").value === "closest") popular.sort(byClosest);
-  $("#saved-list").innerHTML = data.saved.map((d) => deckRow(d, d.source === "popular" ? "saved from popular" : "imported"))
-    .join("") || '<li class="muted deck-list-empty">No saved decks yet.</li>';
+  const saved = data.saved.filter(wanted);
+  $("#saved-list").innerHTML = saved.map((d) => deckRow(d, d.source === "popular" ? "saved from popular" : "imported"))
+    .join("") || `<li class="muted deck-list-empty">${words.length ? "No saved deck matches." : "No saved decks yet."}</li>`;
   $("#popular-list").innerHTML = popular.map((d) =>
-    deckRow(d, `${d.share_pct}% played`)).join("");
+    deckRow(d, `${d.share_pct}% played`)).join("")
+    || (words.length ? '<li class="muted deck-list-empty">No popular deck matches.</li>' : "");
 }
 
 function deckRow(d, meta) {
@@ -119,6 +124,7 @@ window.addEventListener("popstate", () => {
   });
 });
 $("#deck-sort").addEventListener("input", renderLists);
+$("#deck-search").addEventListener("input", renderLists);
 
 $("#btn-refresh-popular").addEventListener("click", async () => {
   const btn = $("#btn-refresh-popular");

@@ -360,7 +360,8 @@ def list_decks():
 @decks_bp.route("/api/decks/popular/refresh", methods=["POST"])
 @login_required
 def refresh_popular():
-    """Pull fresh tournament lists from Limitless (4 HTTP requests)."""
+    """Pull fresh tournament lists from Limitless (one request, then one per
+    tournament read: lib.decks.POPULAR_TOURNAMENTS)."""
     if not _refresh_lock.acquire(blocking=False):
         return jsonify({"error": "a refresh is already running"}), 409
     try:

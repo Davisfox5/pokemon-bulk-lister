@@ -189,7 +189,7 @@ def _standing(placing, deck_id, deck_name, name="Dragapult ex"):
         "record": {"wins": 5, "losses": 1, "ties": 0},
         "deck": {"id": deck_id, "name": deck_name},
         "decklist": {"pokemon": [{"count": 4, "name": name, "set": "TWM", "number": "130"}],
-                     "trainer": [], "energy": []},
+                     "trainer": [], "energy": [{"count": 56, "name": "Psychic Energy", "set": "SVE", "number": "5"}]},
     }
 
 
@@ -199,6 +199,9 @@ def test_aggregate_ranks_by_share_and_keeps_the_best_placing_list():
         _standing(1, "a", "Alpha"), _standing(2, "b", "Beta"), _standing(3, "b", "Beta"),
         _standing(4, "other", "Other"),
         {"name": "nolist", "placing": 5, "deck": {"id": "b", "name": "Beta"}, "decklist": None},
+        # Not a full 60-card list: not counted and never the list shown.
+        {"name": "short", "placing": 1, "deck": {"id": "c", "name": "Gamma"},
+         "decklist": {"pokemon": [{"count": 4, "name": "Pikachu", "set": "TWM", "number": "1"}]}},
     ]
     out = decks.aggregate_popular([(t, standings)], top_n=5)
     assert [d["id"] for d in out] == ["b", "a"]

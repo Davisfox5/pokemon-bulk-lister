@@ -435,3 +435,4 @@ dialog textarea { width: 100%; min-height: 220px; font-family: ui-monospace, "SF
 
 .bulk-price { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-2); }
 .bulk-price input { width: 110px; }
+#deck-search { width: 100%; margin: 6px 0 2px; }

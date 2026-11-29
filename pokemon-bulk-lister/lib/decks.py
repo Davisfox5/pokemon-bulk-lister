@@ -376,7 +376,12 @@ def _deck_cards(decklist: dict) -> list[dict]:
     return cards
 
 
-def aggregate_popular(events: list[tuple[dict, list[dict]]], top_n: int = 12) -> list[dict]:
+POPULAR_TOURNAMENTS = 25     # the biggest recent tournaments read on a refresh
+POPULAR_DECKS = 150          # archetypes kept, most played first
+DECK_SIZE = 60
+
+
+def aggregate_popular(events: list[tuple[dict, list[dict]]], top_n: int = POPULAR_DECKS) -> list[dict]:
     """Group tournament standings by archetype.
 
     events: [(tournament, standings), ...]. Returns the top_n archetypes by
@@ -395,8 +400,8 @@ def aggregate_popular(events: list[tuple[dict, list[dict]]], top_n: int = 12) ->
             if not deck_id or deck_id == "other":
                 continue
             cards = _deck_cards(row.get("decklist") or {})
-            if not cards:
-                continue
+            if sum(c["count"] for c in cards) != DECK_SIZE:
+                continue                       # no list, or not a full legal one
             entered += 1
             counts[deck_id] += 1
             names[deck_id] = deck.get("name") or deck_id
@@ -432,11 +437,12 @@ def aggregate_popular(events: list[tuple[dict, list[dict]]], top_n: int = 12) ->
 
 
 def fetch_popular(client: Optional[LimitlessClient] = None, fmt: str = "STANDARD",
-                  n_tournaments: int = 3, top_n: int = 12, pause: float = 0.5) -> dict:
+                  n_tournaments: int = POPULAR_TOURNAMENTS, top_n: int = POPULAR_DECKS,
+                  pause: float = 0.2) -> dict:
     """Pull the largest recent tournaments in a format and aggregate them.
     1 + n_tournaments HTTP requests."""
     client = client or LimitlessClient()
-    recent = client.tournaments(fmt=fmt, limit=50)
+    recent = client.tournaments(fmt=fmt, limit=200)
     biggest = sorted(recent, key=lambda t: -(t.get("players") or 0))[:n_tournaments]
     events = []
     for t in biggest:
